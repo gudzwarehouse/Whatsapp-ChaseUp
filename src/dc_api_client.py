@@ -21,6 +21,7 @@ the Amazon order number).
 from __future__ import annotations
 
 import os
+import time
 from datetime import date as date_type, timedelta
 
 import requests
@@ -71,12 +72,21 @@ def _get(path: str, params: dict | None = None, _retried: bool = False) -> dict:
     if _cached_token is None:
         _cached_token = _login()
 
-    response = requests.get(
-        base_url + path,
-        headers={"Authorization": f"Bearer {_cached_token}", "Accept": "application/json"},
-        params=params,
-        timeout=20,
-    )
+    # GETs are read-only, so retry transient timeouts/connection drops
+    # (the tenant occasionally stalls past the read timeout).
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                base_url + path,
+                headers={"Authorization": f"Bearer {_cached_token}", "Accept": "application/json"},
+                params=params,
+                timeout=30,
+            )
+            break
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            if attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))
     if response.status_code == 401 and not _retried:
         _cached_token = None
         return _get(path, params=params, _retried=True)

@@ -4,6 +4,7 @@ For every Order ID on Active that isn't already a ledger row, looks up its
 phone number via the Helm DC API (invoice_phone) and adds it with Attempt=0,
 Status=Pending. Orders already in the ledger are left untouched here.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -11,6 +12,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chaseup_ledger as cl
 import dc_api_client as dc
 import track_new_active_rows as tracker
+import requests
+
+# Order IDs whose Helm lookup failed transiently (timeout/connection) are kept
+# here and retried on the next run -- the row-count baseline has already moved
+# past them, so without this they'd be lost.
+PENDING_PATH = Path(__file__).resolve().parent.parent / ".data" / "state" / "pending_lookups.json"
+
+
+def _load_pending() -> list:
+    return json.loads(PENDING_PATH.read_text()) if PENDING_PATH.exists() else []
+
+
+def _save_pending(ids: list) -> None:
+    PENDING_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PENDING_PATH.write_text(json.dumps(ids))
 
 # Helm's invoice_phone/shipping_phone come back in whatever format the
 # customer typed at checkout -- some already E.164 ("+447903902006"), some
@@ -44,6 +60,9 @@ def sync() -> dict:
     now on). Returns {'added': [...], 'lookup_failed': [...]}."""
     new_rows = tracker.get_new_rows()["new_rows"]
     order_ids = [row["values"][2].strip() for row in new_rows if len(row["values"]) > 2 and row["values"][2].strip()]
+    pending = _load_pending()
+    order_ids = list(dict.fromkeys(pending + order_ids))
+    still_pending = []
     existing_ids = {row["Order ID"] for row in cl.get_all_rows()}
 
     added = []
@@ -54,7 +73,11 @@ def sync() -> dict:
         try:
             dc_order = dc.get_dc_order(order_id)
         except Exception as exc:
-            lookup_failed.append(f"{order_id}: {exc}")
+            if isinstance(exc, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)):
+                still_pending.append(order_id)
+                lookup_failed.append(f"{order_id}: {exc} (will retry next run)")
+            else:
+                lookup_failed.append(f"{order_id}: {exc}")
             continue
         if dc_order is None:
             lookup_failed.append(f"{order_id}: not found in Helm")
@@ -68,6 +91,7 @@ def sync() -> dict:
         cl.add_row(order_id, phone, customer_name)
         added.append(order_id)
 
+    _save_pending(still_pending)
     return {"added": added, "lookup_failed": lookup_failed}
 
 
