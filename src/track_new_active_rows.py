@@ -20,13 +20,13 @@ TAB = "Active"
 
 def _load_last_count() -> int:
     if STATE_PATH.exists():
-        return json.loads(STATE_PATH.read_text()).get("row_count", 0)
+        return json.loads(STATE_PATH.read_text(encoding="utf-8")).get("row_count", 0)
     return 0
 
 
 def _save_count(count: int) -> None:
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    STATE_PATH.write_text(json.dumps({"row_count": count}))
+    STATE_PATH.write_text(json.dumps({"row_count": count}), encoding="utf-8")
 
 
 def get_new_rows() -> dict:

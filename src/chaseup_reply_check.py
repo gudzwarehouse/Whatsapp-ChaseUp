@@ -24,13 +24,13 @@ def _digits(phone: str) -> str:
 
 def _load_cursor() -> int:
     if CURSOR_PATH.exists():
-        return json.loads(CURSOR_PATH.read_text()).get("processed_count", 0)
+        return json.loads(CURSOR_PATH.read_text(encoding="utf-8")).get("processed_count", 0)
     return 0
 
 
 def _save_cursor(count: int) -> None:
     CURSOR_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CURSOR_PATH.write_text(json.dumps({"processed_count": count}))
+    CURSOR_PATH.write_text(json.dumps({"processed_count": count}), encoding="utf-8")
 
 
 def check_replies() -> list[dict]:
@@ -38,7 +38,7 @@ def check_replies() -> list[dict]:
     if not INCOMING_LOG_PATH.exists():
         return []
 
-    messages = json.loads(INCOMING_LOG_PATH.read_text())
+    messages = json.loads(INCOMING_LOG_PATH.read_text(encoding="utf-8"))
     processed_count = _load_cursor()
     new_messages = messages[processed_count:]
     if not new_messages:

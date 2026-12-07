@@ -21,12 +21,12 @@ PENDING_PATH = Path(__file__).resolve().parent.parent / ".data" / "state" / "pen
 
 
 def _load_pending() -> list:
-    return json.loads(PENDING_PATH.read_text()) if PENDING_PATH.exists() else []
+    return json.loads(PENDING_PATH.read_text(encoding="utf-8")) if PENDING_PATH.exists() else []
 
 
 def _save_pending(ids: list) -> None:
     PENDING_PATH.parent.mkdir(parents=True, exist_ok=True)
-    PENDING_PATH.write_text(json.dumps(ids))
+    PENDING_PATH.write_text(json.dumps(ids), encoding="utf-8")
 
 # Helm's invoice_phone/shipping_phone come back in whatever format the
 # customer typed at checkout -- some already E.164 ("+447903902006"), some
