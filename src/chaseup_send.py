@@ -11,6 +11,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chaseup_ledger as cl
 import dc_api_client
+import odr_result
 
 BRIDGE_URL = "http://localhost:3001"
 
@@ -115,6 +116,7 @@ def send_due_messages() -> dict:
         sent.append(f"{row['Order ID']} (attempt {new_attempt})")
         if new_attempt >= cl.MAX_ATTEMPTS:
             exhausted.append(row["Order ID"])
+            odr_result.safe_write(row["Order ID"], odr_result.RESULT_NO_RESPONSE)
 
     return {"sent": sent, "exhausted": exhausted, "errors": errors, "not_despatched": not_despatched}
 

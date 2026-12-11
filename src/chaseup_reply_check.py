@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chaseup_ledger as cl
+import odr_result
 
 INCOMING_LOG_PATH = Path(__file__).resolve().parent.parent / "whatsapp-service" / "incoming_messages.json"
 CURSOR_PATH = Path(__file__).resolve().parent.parent / ".data" / "state" / "reply_check_cursor.json"
@@ -53,6 +54,7 @@ def check_replies() -> list[dict]:
             continue
         if _digits(row["Phone"]) in senders:
             cl.mark_replied(row["_row_number"])
+            odr_result.safe_write(row["Order ID"], odr_result.RESULT_REPLIED)
             newly_replied.append(row)
 
     _save_cursor(len(messages))
